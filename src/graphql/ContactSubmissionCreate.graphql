@@ -1,0 +1,15 @@
+mutation ContactSubmissionCreate($input: PageCreateInput!) {
+	pageCreate(input: $input) {
+		page {
+			id
+			slug
+			title
+			isPublished
+		}
+		errors {
+			field
+			message
+			code
+		}
+	}
+}

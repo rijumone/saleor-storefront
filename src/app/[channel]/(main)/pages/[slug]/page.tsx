@@ -3,8 +3,10 @@ import { type Metadata } from "next";
 import edjsHTML from "editorjs-html";
 import xss from "xss";
 import { PageGetBySlugDocument } from "@/gql/graphql";
+import { CONTACT_SUBMISSION_PAGE_TYPE_SLUG, isContactFormEnabled } from "@/lib/contact";
 import { executePublicGraphQL } from "@/lib/graphql";
 import { seoTitle } from "@/lib/seo";
+import { ContactForm } from "@/ui/components/contact/contact-form";
 
 const parser = edjsHTML();
 
@@ -35,6 +37,16 @@ export default async function Page(props: { params: Promise<{ slug: string }> })
 	}
 
 	const page = result.data.page;
+	const submissionPageTypeSlug =
+		process.env.SALEOR_CONTACT_PAGE_TYPE_SLUG?.trim() || CONTACT_SUBMISSION_PAGE_TYPE_SLUG;
+
+	// Contact submissions are records for staff, never storefront pages. Guard
+	// against an accidental publish in the Dashboard.
+	if (page.pageType.slug === submissionPageTypeSlug) {
+		notFound();
+	}
+
+	const showContactForm = isContactFormEnabled(page.metadata);
 
 	const { title, content } = page;
 
@@ -49,6 +61,17 @@ export default async function Page(props: { params: Promise<{ slug: string }> })
 						<div key={content} dangerouslySetInnerHTML={{ __html: xss(content) }} />
 					))}
 				</div>
+			)}
+			{showContactForm && (
+				<section id="contact-form" className="mt-12 max-w-2xl scroll-mt-24 border-t border-border pt-10">
+					<h2 className="text-2xl font-semibold">Send us a message</h2>
+					<p className="mt-2 text-sm text-muted-foreground">
+						All fields are required. We review messages during business hours.
+					</p>
+					<div className="mt-6">
+						<ContactForm />
+					</div>
+				</section>
 			)}
 		</div>
 	);

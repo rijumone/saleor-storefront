@@ -1,0 +1,11 @@
+query PageTypeBySlug($slug: String!) {
+	pageTypes(filter: { slugs: [$slug] }, first: 5) {
+		edges {
+			node {
+				id
+				slug
+				name
+			}
+		}
+	}
+}
