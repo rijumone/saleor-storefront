@@ -44,6 +44,14 @@ const profiles = {
 		tagPattern: "collection:{slug}",
 		pathPattern: "/{channel}/collections/{slug}",
 	},
+	blogs: {
+		id: "blogs",
+		label: "Blog",
+		cacheProfile: "minutes",
+		// One tag for the listing and every post: a single page webhook clears both.
+		tagPattern: "blogs",
+		pathPattern: "/{channel}/blogs",
+	},
 	navigation: {
 		id: "navigation",
 		label: "Navigation Menus",

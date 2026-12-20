@@ -175,6 +175,13 @@ export async function Footer({ channel }: { channel: string }) {
 					</p>
 					<div className="flex items-center gap-6">
 						<LinkWithChannel
+							href="/blogs"
+							prefetch={false}
+							className="text-xs text-neutral-500 transition-colors hover:text-neutral-300"
+						>
+							Blog
+						</LinkWithChannel>
+						<LinkWithChannel
 							href="/pages/privacy"
 							prefetch={false}
 							className="text-xs text-neutral-500 transition-colors hover:text-neutral-300"

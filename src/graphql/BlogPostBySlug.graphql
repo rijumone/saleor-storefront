@@ -1,0 +1,6 @@
+query BlogPostBySlug($slug: String!) {
+	page(slug: $slug) {
+		...BlogPostSummary
+		seoTitle
+	}
+}

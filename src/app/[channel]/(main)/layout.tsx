@@ -67,6 +67,7 @@ function FooterSkeleton() {
 				<div className="mt-12 flex items-center justify-between border-t border-neutral-800 pt-8">
 					<div className="h-3 w-32 animate-pulse rounded bg-neutral-700" />
 					<div className="flex gap-6">
+						<div className="h-3 w-8 animate-pulse rounded bg-neutral-700" />
 						<div className="h-3 w-20 animate-pulse rounded bg-neutral-700" />
 						<div className="h-3 w-24 animate-pulse rounded bg-neutral-700" />
 					</div>

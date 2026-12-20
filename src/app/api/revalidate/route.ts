@@ -23,7 +23,7 @@ import { extractBearerToken, verifySecret, verifyWebhookSignature } from "@/lib/
 // ============================================================================
 
 function parseWebhookPayload(payload: unknown): {
-	type: "product" | "category" | "collection" | "unknown";
+	type: "product" | "category" | "collection" | "page" | "unknown";
 	slug?: string;
 	channel?: string;
 	categorySlug?: string;
@@ -73,6 +73,14 @@ function parseWebhookPayload(payload: unknown): {
 			type: "collection",
 			slug: collection.slug as string | undefined,
 			channel: (collection.channel as Record<string, unknown>)?.slug as string | undefined,
+		};
+	}
+
+	if (data.page && typeof data.page === "object") {
+		const page = data.page as Record<string, unknown>;
+		return {
+			type: "page",
+			slug: page.slug as string | undefined,
 		};
 	}
 
@@ -178,6 +186,23 @@ export async function POST(request: NextRequest) {
 					);
 				}
 				break;
+
+			case "page": {
+				// Any page change may add, edit or remove a blog post (the blog flag is
+				// page metadata), so refresh the blog listing and the post itself.
+				revalidateTag(buildTag(CACHE_PROFILES.blogs), CACHE_PROFILES.blogs.cacheProfile);
+				revalidatedTags.push(buildTag(CACHE_PROFILES.blogs));
+				const blogPath = buildPath(CACHE_PROFILES.blogs, targetChannel);
+				if (blogPath) {
+					revalidatePath(blogPath);
+					revalidatedPaths.push(blogPath);
+					if (slug) {
+						revalidatePath(`${blogPath}/${slug}`);
+						revalidatedPaths.push(`${blogPath}/${slug}`);
+					}
+				}
+				break;
+			}
 
 			default:
 				revalidatePath(`/${targetChannel}/products`);

@@ -144,6 +144,28 @@ Configure Saleor webhooks to invalidate cache immediately when data changes:
 
 Without webhooks? TTL handles it—cached data expires naturally after 5 minutes.
 
+### Clearing the Cache Manually (local Docker)
+
+`/api/revalidate` also accepts manual requests authorized with `REVALIDATE_SECRET`.
+Set it in `.env` (generate one with `openssl rand -hex 32`), then recreate the
+container so it picks the value up: `docker compose up -d --force-recreate saleor-storefront`.
+
+Run these from the repo root. They read the secret from `.env`, so it is never typed
+or echoed. Replace `in` with your channel slug if it differs.
+
+```bash
+# Clear everything (all routes and cached data)
+curl -s -H "Authorization: Bearer $(grep '^REVALIDATE_SECRET=' .env | cut -d= -f2)" \
+  "http://localhost:4297/api/revalidate?all=1"
+
+# Clear only the blog listing and posts
+curl -s -H "Authorization: Bearer $(grep '^REVALIDATE_SECRET=' .env | cut -d= -f2)" \
+  "http://localhost:4297/api/revalidate?tag=blogs&path=/in/blogs"
+```
+
+A successful call returns JSON ending in `"success":true`. `Unauthorized` means the
+container was started before the secret was in `.env`: recreate it as above.
+
 ### Why This Is Safe
 
 - **Saleor is the source of truth**: `checkoutLinesAdd` calculates prices server-side

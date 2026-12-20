@@ -1,8 +1,9 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { type Metadata } from "next";
 import edjsHTML from "editorjs-html";
 import xss from "xss";
 import { PageGetBySlugDocument } from "@/gql/graphql";
+import { isBlogPost } from "@/lib/blog";
 import { CONTACT_SUBMISSION_PAGE_TYPE_SLUG, isContactFormEnabled } from "@/lib/contact";
 import { executePublicGraphQL } from "@/lib/graphql";
 import { seoTitle } from "@/lib/seo";
@@ -25,7 +26,7 @@ export const generateMetadata = async (props: { params: Promise<{ slug: string }
 	};
 };
 
-export default async function Page(props: { params: Promise<{ slug: string }> }) {
+export default async function Page(props: { params: Promise<{ slug: string; channel: string }> }) {
 	const params = await props.params;
 	const result = await executePublicGraphQL(PageGetBySlugDocument, {
 		variables: { slug: params.slug },
@@ -44,6 +45,11 @@ export default async function Page(props: { params: Promise<{ slug: string }> })
 	// against an accidental publish in the Dashboard.
 	if (page.pageType.slug === submissionPageTypeSlug) {
 		notFound();
+	}
+
+	// Blog posts have their own route. Temporary redirect: the flag can be removed later.
+	if (isBlogPost(page)) {
+		redirect(`/${encodeURIComponent(params.channel)}/blogs/${encodeURIComponent(page.slug)}`);
 	}
 
 	const showContactForm = isContactFormEnabled(page.metadata);

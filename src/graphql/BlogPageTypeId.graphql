@@ -1,0 +1,10 @@
+# Resolves the Blog model type's slug to its id, which the `pages(where:)` filter needs.
+query BlogPageTypeId($slug: String!) {
+	pageTypes(first: 1, filter: { slugs: [$slug] }) {
+		edges {
+			node {
+				id
+			}
+		}
+	}
+}

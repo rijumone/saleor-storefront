@@ -38,6 +38,17 @@ const config = {
 				? "export"
 				: undefined,
 
+	// Routes live under /{channel}/, so a bare /blogs would be read as a channel
+	// named "blogs". Send the unprefixed blog URLs to the default channel.
+	async redirects() {
+		const channel = process.env.NEXT_PUBLIC_DEFAULT_CHANNEL;
+		if (!channel) return [];
+		return [
+			{ source: "/blogs", destination: `/${channel}/blogs`, permanent: false },
+			{ source: "/blogs/:slug", destination: `/${channel}/blogs/:slug`, permanent: false },
+		];
+	},
+
 	// Cache headers for static assets and API routes
 	async headers() {
 		const isDev = process.env.NODE_ENV === "development";

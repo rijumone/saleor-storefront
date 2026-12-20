@@ -1,0 +1,57 @@
+# A blog post is a published page whose model (page) type is `blog`, or any page
+# with the public metadata flag `blog=true`. The caller builds `where` with
+# buildBlogPostWhere() in src/lib/blog.ts. Anonymous requests only see published pages.
+query BlogPostList($where: PageWhereInput!, $first: Int, $after: String, $last: Int, $before: String) {
+	pages(
+		where: $where
+		sortBy: { field: PUBLISHED_AT, direction: DESC }
+		first: $first
+		after: $after
+		last: $last
+		before: $before
+	) {
+		totalCount
+		pageInfo {
+			hasNextPage
+			hasPreviousPage
+			startCursor
+			endCursor
+		}
+		edges {
+			node {
+				...BlogPostSummary
+			}
+		}
+	}
+}
+
+# Attribute slugs must match BLOG_*_ATTRIBUTE_SLUG in src/lib/blog.ts and
+# docs/blog/setup-blog-model-type.sh.
+fragment BlogPostSummary on Page {
+	id
+	slug
+	title
+	seoDescription
+	content
+	publishedAt
+	created
+	pageType {
+		slug
+	}
+	metadata {
+		key
+		value
+	}
+	coverAttribute: assignedAttribute(slug: "blog-cover-image") {
+		... on AssignedFileAttribute {
+			value {
+				url
+			}
+		}
+	}
+	authorAttribute: assignedAttribute(slug: "blog-author") {
+		... on AssignedPlainTextAttribute {
+			value
+		}
+	}
+}
