@@ -40,8 +40,14 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 /test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+/e2e/.auth/
 
 .idea/
 .pnpm-store
 
 actions-runner/
+docs/qa/checkout-bugs
+.env.prod

@@ -89,6 +89,29 @@ export function getBlogAuthor(post: Pick<BlogPageFields, "metadata" | "authorAtt
 	return attributeValue || getMetadataValue(post.metadata, BLOG_AUTHOR_METADATA_KEY);
 }
 
+/** Short, stable hash for cache-busting URLs (djb2, base 36). */
+function shortHash(value: string): string {
+	let hash = 5381;
+	for (let i = 0; i < value.length; i++) {
+		hash = ((hash << 5) + hash + value.charCodeAt(i)) | 0;
+	}
+	return (hash >>> 0).toString(36);
+}
+
+/**
+ * Share (Open Graph) image path for a post. With a cover, a 1200x630 JPEG rendered
+ * by /api/og/blog/{slug}; `v` changes when the cover does, so chat apps that cache
+ * previews by URL pick up a new cover. Without one, the site's default image.
+ */
+export function getBlogShareImage(
+	post: Pick<BlogPageFields, "metadata" | "coverAttribute"> & { slug: string },
+) {
+	const cover = getBlogCoverImage(post);
+	return cover
+		? `/api/og/blog/${encodeURIComponent(post.slug)}?v=${shortHash(cover.url)}`
+		: "/opengraph-image.png";
+}
+
 function truncateAtWord(text: string, maxLength: number): string {
 	if (text.length <= maxLength) return text;
 	const truncated = text.slice(0, maxLength);

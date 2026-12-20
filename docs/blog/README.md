@@ -67,6 +67,35 @@ an exact match. Optional keys:
 Attribute values win over metadata when both are set. Invalid cover URLs are
 ignored, so a typo does not break the page.
 
+### Copying a post from local to prod
+
+Write and review a post on the local stack, then copy it with
+`docs/blog/copy-blog-post.sh`. It copies the title, content, SEO fields, publish
+state and date, public metadata, author and cover. The cover is downloaded and
+re-uploaded, because local file URLs do not exist on prod. It creates the page,
+or updates it when the slug already exists. Without `--apply` it only prints what
+it would write.
+
+Keep the prod API and token in `.env.prod` (gitignored):
+
+```
+TARGET_API=https://api.rijuvenation.store/graphql/
+TARGET_TOKEN=...   # app token with MANAGE_PAGES
+```
+
+Then, from the repo root:
+
+```bash
+( set -a; . ./.env.prod; set +a
+  export SOURCE_API=http://localhost:8000/graphql/
+  export SOURCE_TOKEN="$(grep '^SALEOR_APP_TOKEN=' .env | cut -d= -f2)"
+  ./docs/blog/copy-blog-post.sh <slug>            # dry run
+  ./docs/blog/copy-blog-post.sh <slug> --apply )  # write
+```
+
+The target needs the Blog model type (run `setup-blog-model-type.sh` once). Set
+`TARGET_SLUG` to write under a different slug.
+
 ## Behaviour
 
 - `/{channel}/blogs/{slug}` returns not-found for a page that is neither a Blog
@@ -75,6 +104,9 @@ ignored, so a typo does not break the page.
   post, so each post has a single URL.
 - The listing shows 12 posts a page, with cursor pagination.
 - Each post includes `BlogPosting` JSON-LD, a canonical URL and `og:type=article`.
+- The share image (`og:image`) is `/api/og/blog/{slug}`: the cover cropped to
+  1200x630 and re-encoded as a JPEG of about 100-200 KB, because WhatsApp and
+  similar apps drop large previews. Posts without a cover use the site default.
 
 ## Caching
 
@@ -121,6 +153,9 @@ Without either, changes show up after the cache expires, within about 1–2 minu
 | `src/graphql/BlogPageTypeId.graphql`             | Resolves the `blog` type slug to its id    |
 | `src/graphql/BlogPostBySlug.graphql`             | A single page by slug                      |
 | `docs/blog/setup-blog-model-type.sh`             | Creates the Blog model type and attributes |
+| `docs/blog/copy-blog-post.sh`                    | Copies a post between Saleor instances     |
+| `src/app/api/og/blog/[slug]/route.ts`            | 1200x630 JPEG share image from the cover   |
+| `src/lib/blog-data.ts`                           | Cached post lookup (page + share image)    |
 | `src/lib/blog.ts` (+ `blog.test.ts`)             | Blog rule, excerpt, cover, author, dates   |
 | `src/app/[channel]/(main)/blogs/page.tsx`        | Listing                                    |
 | `src/app/[channel]/(main)/blogs/[slug]/page.tsx` | Post                                       |

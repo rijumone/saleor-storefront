@@ -9,6 +9,7 @@ import {
 	getBlogDate,
 	getBlogExcerpt,
 	getBlogPaginationVariables,
+	getBlogShareImage,
 	getReadingTimeMinutes,
 	isBlogPost,
 } from "./blog";
@@ -193,5 +194,25 @@ describe("getBlogPaginationVariables", () => {
 			first: BLOG_POSTS_PER_PAGE,
 			after: null,
 		});
+	});
+});
+
+describe("getBlogShareImage", () => {
+	const withCover = (url: string) => ({
+		slug: "my post",
+		coverAttribute: { __typename: "AssignedFileAttribute" as const, value: { url } },
+		metadata: [],
+	});
+
+	it("points at the resized share image, versioned by the cover URL", () => {
+		const a = getBlogShareImage(withCover("https://cdn.test/a.png"));
+		const b = getBlogShareImage(withCover("https://cdn.test/b.png"));
+		expect(a).toMatch(/^\/api\/og\/blog\/my%20post\?v=[0-9a-z]+$/);
+		expect(a).toBe(getBlogShareImage(withCover("https://cdn.test/a.png")));
+		expect(a).not.toBe(b);
+	});
+
+	it("falls back to the site's default image without a cover", () => {
+		expect(getBlogShareImage({ slug: "x", metadata: [] })).toBe("/opengraph-image.png");
 	});
 });

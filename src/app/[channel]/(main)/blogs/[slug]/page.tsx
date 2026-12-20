@@ -4,44 +4,22 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { type Metadata } from "next";
 import { ChevronLeft } from "lucide-react";
-import { BlogPostBySlugDocument } from "@/gql/graphql";
-import { executePublicGraphQL } from "@/lib/graphql";
-import { CACHE_PROFILES, applyCacheProfile } from "@/lib/cache-manifest";
 import {
 	formatBlogDate,
 	getBlogAuthor,
 	getBlogCoverImage,
 	getBlogDate,
 	getBlogExcerpt,
+	getBlogShareImage,
 	getReadingTimeMinutes,
-	isBlogPost,
 } from "@/lib/blog";
+import { getBlogPost } from "@/lib/blog-data";
 import { parseEditorJSToHtml } from "@/lib/editorjs";
 import { buildPageMetadata, getBaseUrl, jsonLdScriptProps, seoConfig, seoTitle } from "@/lib/seo";
 
 type PageProps = {
 	params: Promise<{ channel: string; slug: string }>;
 };
-
-/** Returns the page only when it is a published blog post; other pages 404 here. */
-async function getBlogPost(slug: string) {
-	"use cache";
-	applyCacheProfile(CACHE_PROFILES.blogs);
-
-	const result = await executePublicGraphQL(BlogPostBySlugDocument, {
-		variables: { slug },
-		// Short, so the "use cache" refresh (cacheLife "minutes": every 60s) sees new posts.
-		revalidate: 60,
-	});
-
-	if (!result.ok) {
-		console.error(`[getBlogPost] Failed to fetch blog post ${slug}:`, result.error.message);
-		return null;
-	}
-
-	const page = result.data.page;
-	return page && isBlogPost(page) ? page : null;
-}
 
 export const generateMetadata = async (props: PageProps): Promise<Metadata> => {
 	const { channel, slug } = await props.params;
@@ -54,7 +32,8 @@ export const generateMetadata = async (props: PageProps): Promise<Metadata> => {
 	const metadata = buildPageMetadata({
 		title: post.seoTitle || post.title,
 		description: getBlogExcerpt(post) ?? undefined,
-		image: getBlogCoverImage(post)?.url,
+		// A small 1200x630 JPEG: chat apps drop large previews (WhatsApp ~300 KB).
+		image: getBlogShareImage(post),
 		url: `/${channel}/blogs/${post.slug}`,
 	});
 
