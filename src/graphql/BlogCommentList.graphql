@@ -1,0 +1,38 @@
+# Published comments on one blog post, newest first (the UI shows them oldest
+# first). A comment is a page of the "blog-comment" type whose
+# "blog-comment-post" reference attribute points at the post.
+query BlogCommentList($pageTypeId: ID!, $postSlug: String!, $first: Int!) {
+	pages(
+		first: $first
+		where: {
+			pageType: { eq: $pageTypeId }
+			attributes: [
+				{ slug: "blog-comment-post", value: { reference: { pageSlugs: { containsAny: [$postSlug] } } } }
+			]
+		}
+		sortBy: { field: CREATED_AT, direction: DESC }
+	) {
+		totalCount
+		edges {
+			node {
+				...BlogComment
+			}
+		}
+	}
+}
+
+fragment BlogComment on Page {
+	id
+	content
+	created
+	nameAttribute: assignedAttribute(slug: "blog-comment-name") {
+		... on AssignedPlainTextAttribute {
+			value
+		}
+	}
+	replyAttribute: assignedAttribute(slug: "blog-comment-reply") {
+		... on AssignedPlainTextAttribute {
+			value
+		}
+	}
+}

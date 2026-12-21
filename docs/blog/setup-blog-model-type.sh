@@ -1,18 +1,19 @@
 #!/usr/bin/env bash
 #
-# Create the "Blog" model type (Saleor page type) and its optional attributes.
+# Create the "Blog" model type (Saleor page type) and its optional attributes,
+# plus the "Blog comments" model type that stores reader comments.
 #
 #   ./setup-blog-model-type.sh
 #
-# Idempotent: existing attributes and the page type are reused, and only missing
+# Idempotent: existing attributes and page types are reused, and only missing
 # attribute assignments are added. Nothing is deleted or renamed.
 #
 # Requires:
 #   SALEOR_BLOG_API    Saleor GraphQL URL (dev, staging, prod, ...)
 #   SALEOR_BLOG_TOKEN  staff/app token with MANAGE_PAGE_TYPES_AND_ATTRIBUTES
 #
-# The slugs below must match src/lib/blog.ts (BLOG_PAGE_TYPE_SLUG and the
-# BLOG_*_ATTRIBUTE_SLUG constants).
+# The slugs below must match src/lib/blog.ts and src/lib/blog-comments.ts (the
+# *_PAGE_TYPE_SLUG and *_ATTRIBUTE_SLUG constants).
 
 set -euo pipefail
 
@@ -29,6 +30,8 @@ esac
 
 PAGE_TYPE_SLUG="blog"
 PAGE_TYPE_NAME="Blog"
+COMMENT_TYPE_SLUG="blog-comment"
+COMMENT_TYPE_NAME="Blog comments"
 
 gql() {
 	curl -sS "$SALEOR_BLOG_API" \
@@ -54,8 +57,10 @@ run() {
 }
 
 # Print the id of the attribute with this slug, creating it if needed.
+# Optional 4th argument: JSON merged into the create input (for example
+# '{"valueRequired": true}').
 ensure_attribute() {
-	local slug="$1" name="$2" input_type="$3" response id
+	local slug="$1" name="$2" input_type="$3" extra="${4:-"{}"}" response id
 
 	response=$(run "$(jq -n --arg slug "$slug" '{
 		query: "query BlogAttribute($slug: String!) { attribute(slug: $slug) { id inputType type } }",
@@ -68,21 +73,25 @@ ensure_attribute() {
 			echo "Attribute \"$slug\" exists but is not a page attribute. Rename it and re-run." >&2
 			return 1
 		fi
+		if [[ "$(jq -r '.data.attribute.inputType' <<<"$response")" != "$input_type" ]]; then
+			echo "Attribute \"$slug\" exists with input type $(jq -r '.data.attribute.inputType' <<<"$response"), expected $input_type." >&2
+			return 1
+		fi
 		echo "  attribute $slug exists ($id)" >&2
 		printf '%s\n' "$id"
 		return 0
 	fi
 
-	response=$(run "$(jq -n --arg slug "$slug" --arg name "$name" --arg inputType "$input_type" '{
+	response=$(run "$(jq -n --arg slug "$slug" --arg name "$name" --arg inputType "$input_type" --argjson extra "$extra" '{
 		query: "mutation CreateBlogAttribute($input: AttributeCreateInput!) { attributeCreate(input: $input) { attribute { id slug } errors { field message code } } }",
-		variables: { input: {
+		variables: { input: ({
 			slug: $slug,
 			name: $name,
 			type: "PAGE_TYPE",
 			inputType: $inputType,
 			valueRequired: false,
 			visibleInStorefront: true
-		} }
+		} + $extra) }
 	}')")
 
 	id=$(jq -r '.data.attributeCreate.attribute.id // empty' <<<"$response")
@@ -91,39 +100,58 @@ ensure_attribute() {
 	printf '%s\n' "$id"
 }
 
-echo "Setting up the Blog model type"
+# Print the id of the page type with this slug, creating it with the given
+# attributes if needed; on an existing type, assign any missing attributes.
+ensure_page_type() {
+	local slug="$1" name="$2" response id missing
+	shift 2
+	local wanted
+	wanted=$(printf '%s\n' "$@" | jq -R . | jq -s .)
+
+	response=$(run "$(jq -n --arg slug "$slug" '{
+		query: "query BlogPageType($slug: String!) { pageTypes(first: 1, filter: { slugs: [$slug] }) { edges { node { id attributes { id } } } } }",
+		variables: { slug: $slug }
+	}')")
+
+	id=$(jq -r '.data.pageTypes.edges[0].node.id // empty' <<<"$response")
+
+	if [[ -z "$id" ]]; then
+		response=$(run "$(jq -n --arg slug "$slug" --arg name "$name" --argjson attrs "$wanted" '{
+			query: "mutation CreateBlogPageType($input: PageTypeCreateInput!) { pageTypeCreate(input: $input) { pageType { id slug } errors { field message code } } }",
+			variables: { input: { name: $name, slug: $slug, addAttributes: $attrs } }
+		}')")
+		id=$(jq -r '.data.pageTypeCreate.pageType.id' <<<"$response")
+		echo "pageTypeCreate $slug ($id)" >&2
+	else
+		echo "page type $slug exists ($id)" >&2
+		missing=$(jq -c --argjson wanted "$wanted" \
+			'[.data.pageTypes.edges[0].node.attributes[].id] as $have | $wanted - $have' <<<"$response")
+		if [[ "$missing" != "[]" ]]; then
+			run "$(jq -n --arg id "$id" --argjson attrs "$missing" '{
+				query: "mutation AssignBlogAttributes($id: ID!, $attrs: [ID!]!) { pageAttributeAssign(pageTypeId: $id, attributeIds: $attrs) { pageType { id } errors { field message code } } }",
+				variables: { id: $id, attrs: $attrs }
+			}')" >/dev/null
+			echo "  assigned missing attributes: $missing" >&2
+		fi
+	fi
+	printf '%s\n' "$id"
+}
+
+echo "Setting up the Blog model types"
 echo "  API: $SALEOR_BLOG_API"
 
 COVER_ID=$(ensure_attribute "blog-cover-image" "Cover image" "FILE")
 AUTHOR_ID=$(ensure_attribute "blog-author" "Author" "PLAIN_TEXT")
-WANTED=("$COVER_ID" "$AUTHOR_ID")
+PAGE_TYPE_ID=$(ensure_page_type "$PAGE_TYPE_SLUG" "$PAGE_TYPE_NAME" "$COVER_ID" "$AUTHOR_ID")
 
-response=$(run "$(jq -n --arg slug "$PAGE_TYPE_SLUG" '{
-	query: "query BlogPageType($slug: String!) { pageTypes(first: 1, filter: { slugs: [$slug] }) { edges { node { id attributes { id } } } } }",
-	variables: { slug: $slug }
-}')")
-
-PAGE_TYPE_ID=$(jq -r '.data.pageTypes.edges[0].node.id // empty' <<<"$response")
-
-if [[ -z "$PAGE_TYPE_ID" ]]; then
-	response=$(run "$(jq -n --arg slug "$PAGE_TYPE_SLUG" --arg name "$PAGE_TYPE_NAME" \
-		--argjson attrs "$(printf '%s\n' "${WANTED[@]}" | jq -R . | jq -s .)" '{
-		query: "mutation CreateBlogPageType($input: PageTypeCreateInput!) { pageTypeCreate(input: $input) { pageType { id slug } errors { field message code } } }",
-		variables: { input: { name: $name, slug: $slug, addAttributes: $attrs } }
-	}')")
-	PAGE_TYPE_ID=$(jq -r '.data.pageTypeCreate.pageType.id' <<<"$response")
-	echo "pageTypeCreate $PAGE_TYPE_SLUG ($PAGE_TYPE_ID)"
-else
-	echo "page type $PAGE_TYPE_SLUG exists ($PAGE_TYPE_ID)"
-	MISSING=$(jq -c --argjson wanted "$(printf '%s\n' "${WANTED[@]}" | jq -R . | jq -s .)" \
-		'[.data.pageTypes.edges[0].node.attributes[].id] as $have | $wanted - $have' <<<"$response")
-	if [[ "$MISSING" != "[]" ]]; then
-		run "$(jq -n --arg id "$PAGE_TYPE_ID" --argjson attrs "$MISSING" '{
-			query: "mutation AssignBlogAttributes($id: ID!, $attrs: [ID!]!) { pageAttributeAssign(pageTypeId: $id, attributeIds: $attrs) { pageType { id } errors { field message code } } }",
-			variables: { id: $id, attrs: $attrs }
-		}')" >/dev/null
-		echo "  assigned missing attributes: $MISSING"
-	fi
-fi
+# Comments: a required link to the post (Blog pages only), the public name,
+# and an optional reply that staff write in the Dashboard.
+COMMENT_POST_ID=$(ensure_attribute "blog-comment-post" "Comment on post" "REFERENCE" \
+	"$(jq -n --arg blog "$PAGE_TYPE_ID" '{entityType: "PAGE", referenceTypes: [$blog], valueRequired: true}')")
+COMMENT_NAME_ID=$(ensure_attribute "blog-comment-name" "Commenter name" "PLAIN_TEXT" '{"valueRequired": true}')
+COMMENT_REPLY_ID=$(ensure_attribute "blog-comment-reply" "Store reply" "PLAIN_TEXT")
+ensure_page_type "$COMMENT_TYPE_SLUG" "$COMMENT_TYPE_NAME" \
+	"$COMMENT_POST_ID" "$COMMENT_NAME_ID" "$COMMENT_REPLY_ID" >/dev/null
 
 echo "Done. In the Dashboard, create a model and pick the \"$PAGE_TYPE_NAME\" type."
+echo "Reader comments appear under Models, \"$COMMENT_TYPE_NAME\" type."

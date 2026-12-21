@@ -16,6 +16,7 @@ import {
 import { getBlogPost } from "@/lib/blog-data";
 import { parseEditorJSToHtml } from "@/lib/editorjs";
 import { buildPageMetadata, getBaseUrl, jsonLdScriptProps, seoConfig, seoTitle } from "@/lib/seo";
+import { BlogComments } from "@/ui/components/blog/blog-comments";
 
 type PageProps = {
 	params: Promise<{ channel: string; slug: string }>;
@@ -131,6 +132,10 @@ async function BlogPostContent({ params }: PageProps) {
 					))}
 				</div>
 			)}
+
+			<Suspense fallback={null}>
+				<BlogComments postSlug={post.slug} channel={channel} />
+			</Suspense>
 
 			<div className="mt-16 border-t border-border pt-8">
 				<Link

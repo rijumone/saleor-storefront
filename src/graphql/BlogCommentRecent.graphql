@@ -1,0 +1,16 @@
+# A commenter's latest comments, for rate limiting. Needs an app token
+# (MANAGE_PAGES) so unpublished comments count too.
+query BlogCommentRecent($pageTypeId: ID!, $commenter: String!, $first: Int!) {
+	pages(
+		first: $first
+		where: { pageType: { eq: $pageTypeId }, metadata: { key: "blog_commenter", value: { eq: $commenter } } }
+		sortBy: { field: CREATED_AT, direction: DESC }
+	) {
+		edges {
+			node {
+				id
+				created
+			}
+		}
+	}
+}

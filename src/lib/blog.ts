@@ -112,14 +112,14 @@ export function getBlogShareImage(
 		: "/opengraph-image.png";
 }
 
-function truncateAtWord(text: string, maxLength: number): string {
+export function truncateAtWord(text: string, maxLength: number): string {
 	if (text.length <= maxLength) return text;
 	const truncated = text.slice(0, maxLength);
 	const lastSpace = truncated.lastIndexOf(" ");
 	return `${(lastSpace > 0 ? truncated.slice(0, lastSpace) : truncated).replace(/[\s,.;:!?-]+$/, "")}…`;
 }
 
-function decodeEntities(text: string): string {
+export function decodeEntities(text: string): string {
 	return text
 		.replace(/&nbsp;/g, " ")
 		.replace(/&lt;/g, "<")

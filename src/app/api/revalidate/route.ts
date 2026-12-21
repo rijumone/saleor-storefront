@@ -189,7 +189,8 @@ export async function POST(request: NextRequest) {
 
 			case "page": {
 				// Any page change may add, edit or remove a blog post (the blog flag is
-				// page metadata), so refresh the blog listing and the post itself.
+				// page metadata) or a blog comment, so refresh the blog listing and the
+				// post itself. Comment lists share the "blogs" tag.
 				revalidateTag(buildTag(CACHE_PROFILES.blogs), CACHE_PROFILES.blogs.cacheProfile);
 				revalidatedTags.push(buildTag(CACHE_PROFILES.blogs));
 				const blogPath = buildPath(CACHE_PROFILES.blogs, targetChannel);

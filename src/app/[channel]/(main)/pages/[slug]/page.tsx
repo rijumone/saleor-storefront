@@ -5,6 +5,7 @@ import xss from "xss";
 import { PageGetBySlugDocument } from "@/gql/graphql";
 import { isBlogPost } from "@/lib/blog";
 import { CONTACT_SUBMISSION_PAGE_TYPE_SLUG, isContactFormEnabled } from "@/lib/contact";
+import { BLOG_COMMENT_PAGE_TYPE_SLUG } from "@/lib/blog-comments";
 import { executePublicGraphQL } from "@/lib/graphql";
 import { seoTitle } from "@/lib/seo";
 import { ContactForm } from "@/ui/components/contact/contact-form";
@@ -44,6 +45,11 @@ export default async function Page(props: { params: Promise<{ slug: string; chan
 	// Contact submissions are records for staff, never storefront pages. Guard
 	// against an accidental publish in the Dashboard.
 	if (page.pageType.slug === submissionPageTypeSlug) {
+		notFound();
+	}
+
+	// Blog comments show only under their post, never as pages of their own.
+	if (page.pageType.slug === BLOG_COMMENT_PAGE_TYPE_SLUG) {
 		notFound();
 	}
 

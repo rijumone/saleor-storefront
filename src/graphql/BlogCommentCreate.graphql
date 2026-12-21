@@ -1,0 +1,44 @@
+# Step 1: create the comment unpublished.
+mutation BlogCommentCreate($input: PageCreateInput!) {
+	pageCreate(input: $input) {
+		page {
+			id
+			slug
+		}
+		errors {
+			field
+			message
+			code
+		}
+	}
+}
+
+# Step 2: attach metadata, then publish. Mutation fields run in order, so the
+# comment only goes live once its commenter key and private details are saved.
+mutation BlogCommentPublish($id: ID!, $metadata: [MetadataInput!]!, $privateMetadata: [MetadataInput!]!) {
+	updateMetadata(id: $id, input: $metadata) {
+		errors {
+			field
+			message
+			code
+		}
+	}
+	updatePrivateMetadata(id: $id, input: $privateMetadata) {
+		errors {
+			field
+			message
+			code
+		}
+	}
+	pageUpdate(id: $id, input: { isPublished: true }) {
+		page {
+			id
+			isPublished
+		}
+		errors {
+			field
+			message
+			code
+		}
+	}
+}

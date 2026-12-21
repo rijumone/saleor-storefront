@@ -1,0 +1,14 @@
+# The comment page type and its attribute ids (pageCreate needs attribute ids).
+query BlogCommentPageType($slug: String!) {
+	pageTypes(first: 1, filter: { slugs: [$slug] }) {
+		edges {
+			node {
+				id
+				attributes {
+					id
+					slug
+				}
+			}
+		}
+	}
+}

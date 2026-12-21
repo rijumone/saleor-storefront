@@ -49,8 +49,19 @@ It creates (or reuses):
 | Attribute  | `blog-cover-image` | File, optional, visible in storefront       |
 | Attribute  | `blog-author`      | Plain text, optional, visible in storefront |
 
+It also creates the **Blog comments** model type for reader comments (see
+[Comments](#comments)):
+
+| What       | Slug                 | Kind                                                   |
+| ---------- | -------------------- | ------------------------------------------------------ |
+| Model type | `blog-comment`       | Page type "Blog comments"                              |
+| Attribute  | `blog-comment-post`  | Reference to a Blog page, required ("Comment on post") |
+| Attribute  | `blog-comment-name`  | Plain text, required ("Commenter name")                |
+| Attribute  | `blog-comment-reply` | Plain text, optional ("Store reply")                   |
+
 The storefront looks these up by slug, so ids can differ between environments. If
-the Blog type does not exist, the listing falls back to the metadata flag only.
+the Blog type does not exist, the listing falls back to the metadata flag only. If
+the Blog comments type does not exist, posts show no comments section.
 
 ### Metadata alternative
 
@@ -108,6 +119,50 @@ The target needs the Blog model type (run `setup-blog-model-type.sh` once). Set
   1200x630 and re-encoded as a JPEG of about 100-200 KB, because WhatsApp and
   similar apps drop large previews. Posts without a cover use the site default.
 
+## Comments
+
+Logged-in customers can comment under each post. Guests see a "Log in to comment"
+button that brings them back to the comments after logging in.
+
+Each comment is a Saleor page of the **Blog comments** model type:
+
+| Part                                             | Holds                                                   |
+| ------------------------------------------------ | ------------------------------------------------------- |
+| Title                                            | `2026-12-21 14:05 · Riju C. on <post title>`            |
+| Content                                          | The comment, one paragraph block per paragraph          |
+| `blog-comment-post`                              | The post (a link you can click in the Dashboard)        |
+| `blog-comment-name`                              | Public name: first name + last initial from the account |
+| `blog-comment-reply`                             | Optional reply from the store, shown under the comment  |
+| Metadata `blog_commenter`                        | Keyed hash of the customer id, for the rate limit       |
+| Private metadata `customer_id`, `customer_email` | Who wrote it (staff only)                               |
+
+**Moderation is after the fact.** A comment is live as soon as it is posted.
+
+- Review: Dashboard → **Models**, filter by the **Blog comments** type. Titles
+  start with the time, so the list reads as a queue.
+- Remove a comment: delete it, or switch it to unpublished to hide it.
+- Reply: open the comment, fill in **Store reply**, save. It shows under the
+  comment as "Reply from Rijuvenation".
+- Edit: you can fix the content; the storefront shows it as plain text.
+
+Removals and replies appear within about 1–2 minutes. After the page webhook or
+a manual `?tag=blogs` revalidation (see [Caching](#caching)), the first visit may
+still get the old copy while it refreshes; the next one shows the change.
+
+**Limits.** 2–2,000 characters per comment, plain text only (HTML is shown as
+typed, never rendered). A customer can post once every 30 seconds and at most 5
+times an hour. Accounts with no first name are asked for a name to show.
+
+**How posting works.** The Server Action (`src/ui/components/blog/comment-actions.ts`)
+checks the login with the customer's own token, then uses `SALEOR_APP_TOKEN`
+(`MANAGE_PAGES`, the same token as the contact form) to create the comment
+unpublished, save its metadata and publish it in one request. If publishing
+fails, the comment stays unpublished and the customer sees an error. The
+commenter's list is refreshed straight away with `updateTag`.
+
+Comment pages never open on their own: `/{channel}/pages/{comment-slug}` returns
+not-found. They are not listed on the blog because they are not Blog pages.
+
 ## Caching
 
 Blog data uses the `blogs` cache profile (`src/lib/cache-manifest.ts`, `minutes`
@@ -147,16 +202,22 @@ Without either, changes show up after the cache expires, within about 1–2 minu
 
 ## Code
 
-| File                                             | Purpose                                    |
-| ------------------------------------------------ | ------------------------------------------ |
-| `src/graphql/BlogPostList.graphql`               | Blog-type or flagged pages, newest first   |
-| `src/graphql/BlogPageTypeId.graphql`             | Resolves the `blog` type slug to its id    |
-| `src/graphql/BlogPostBySlug.graphql`             | A single page by slug                      |
-| `docs/blog/setup-blog-model-type.sh`             | Creates the Blog model type and attributes |
-| `docs/blog/copy-blog-post.sh`                    | Copies a post between Saleor instances     |
-| `src/app/api/og/blog/[slug]/route.ts`            | 1200x630 JPEG share image from the cover   |
-| `src/lib/blog-data.ts`                           | Cached post lookup (page + share image)    |
-| `src/lib/blog.ts` (+ `blog.test.ts`)             | Blog rule, excerpt, cover, author, dates   |
-| `src/app/[channel]/(main)/blogs/page.tsx`        | Listing                                    |
-| `src/app/[channel]/(main)/blogs/[slug]/page.tsx` | Post                                       |
-| `src/ui/components/blog/blog-post-card.tsx`      | Listing card                               |
+| File                                             | Purpose                                       |
+| ------------------------------------------------ | --------------------------------------------- |
+| `src/graphql/BlogPostList.graphql`               | Blog-type or flagged pages, newest first      |
+| `src/graphql/BlogPageTypeId.graphql`             | Resolves the `blog` type slug to its id       |
+| `src/graphql/BlogPostBySlug.graphql`             | A single page by slug                         |
+| `docs/blog/setup-blog-model-type.sh`             | Creates the Blog model type and attributes    |
+| `docs/blog/copy-blog-post.sh`                    | Copies a post between Saleor instances        |
+| `src/app/api/og/blog/[slug]/route.ts`            | 1200x630 JPEG share image from the cover      |
+| `src/lib/blog-data.ts`                           | Cached post, comment type and comments        |
+| `src/lib/blog.ts` (+ `blog.test.ts`)             | Blog rule, excerpt, cover, author, dates      |
+| `src/app/[channel]/(main)/blogs/page.tsx`        | Listing                                       |
+| `src/app/[channel]/(main)/blogs/[slug]/page.tsx` | Post                                          |
+| `src/ui/components/blog/blog-post-card.tsx`      | Listing card                                  |
+| `src/graphql/BlogComment*.graphql`               | Comment list, type lookup, create, rate limit |
+| `src/lib/blog-comments.ts` (+ test)              | Comment rules, form parsing, text helpers     |
+| `src/lib/blog-comment-submission.ts`             | Comment page, commenter key, rate limit       |
+| `src/ui/components/blog/blog-comments.tsx`       | Comment list and login gate                   |
+| `src/ui/components/blog/blog-comment-form.tsx`   | Comment form                                  |
+| `src/ui/components/blog/comment-actions.ts`      | Server Action that posts a comment            |
